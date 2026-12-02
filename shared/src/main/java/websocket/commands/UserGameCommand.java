@@ -1,5 +1,6 @@
 package websocket.commands;
 
+import chess.ChessMove
 import java.util.Objects;
 
 /**
@@ -16,10 +17,23 @@ public class UserGameCommand {
 
     private final Integer gameID;
 
+    // need to add a way to track move for the make_move command
+    private final ChessMove move;
+
+    // for when the other commands are called
     public UserGameCommand(CommandType commandType, String authToken, Integer gameID) {
         this.commandType = commandType;
         this.authToken = authToken;
         this.gameID = gameID;
+        this.move = null;
+    }
+
+    // for when the make_move is called
+    public UserGameCommand(CommandType commandType, String authToken, Integer gameID, ChessMove move) {
+        this.commandType = commandType;
+        this.authToken = authToken;
+        this.gameID = gameID;
+        this.move = move;
     }
 
     public enum CommandType {
@@ -41,6 +55,8 @@ public class UserGameCommand {
         return gameID;
     }
 
+    public ChessMove getMove(){ return move; }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -56,6 +72,6 @@ public class UserGameCommand {
 
     @Override
     public int hashCode() {
-        return Objects.hash(getCommandType(), getAuthToken(), getGameID());
+        return Objects.hash(getCommandType(), getAuthToken(), getGameID(), getMove());
     }
 }
