@@ -118,7 +118,7 @@ public class ChessClient{
             return "Our server had an error, try again later";
         }
         else if(msg.contains("400")){
-            return "That wasn;t a valid request, please try again";
+            return "That wasn't a valid request, please try again";
         }
         return e.getMessage();
     }
