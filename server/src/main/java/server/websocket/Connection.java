@@ -13,11 +13,20 @@ import java.util.Objects;
  */
 public class Connection {
     private String visitorName;
+    private Integer gameID;
     private final Session session;
 
     public Connection(String visitorName, Session session){
         this.visitorName = visitorName;
         this.session = session;
+    }
+
+    public void setGameID(Integer gameID){
+        this.gameID = gameID;
+    }
+
+    public Integer getGameID(){
+        return gameID;
     }
 
     public void setVisitorName(String visitorName){

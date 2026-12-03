@@ -19,6 +19,7 @@ public class ConnectionManager {
 
     public void add(Integer gameID, Connection connection, String visitorName) {
         connection.setVisitorName(visitorName);
+        connection.setGameID(gameID);
         // Look up the set for this gameID and if there isn't one make one and map it
         Set<Connection> connections = gameConnections.get(gameID);
 
@@ -32,6 +33,7 @@ public class ConnectionManager {
     /**
      * @return the visitor's name, or null if the connection never entered
      */
+    // removing a specific game ID (when they leave)
     public void remove(Integer gameID, Connection connection) {
         Set<Connection> connections = gameConnections.get(gameID);
         if (connections != null) {
@@ -39,6 +41,13 @@ public class ConnectionManager {
             if (connections.isEmpty()) {
                 gameConnections.remove(gameID);
             }
+        }
+    }
+
+    // removing only w/ a connection like if the socket closes
+    public void remove(Connection connection){
+        if(connection.getGameID() != null){
+            remove(connection.getGameID(), connection);
         }
     }
 
