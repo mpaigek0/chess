@@ -5,6 +5,7 @@ import java.io.IOException;
 import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
+import server.Server;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
 import dataaccess.AuthDAO;
@@ -151,8 +152,48 @@ public class WebSocketHandler {
     }
 
     private void leave(UserGameCommand command, Connection connection) {
-        // Implement leave logic here
+        try {
+            AuthData authData = authDAO.getAuth(command.getAuthToken());
+            if (authData == null) {
+                sendError(connection, "Error: Unauthorized token");
+                return;
+            }
+            String username = authData.username();
+
+            GameData gameData = gameDAO.getGame(command.getGameID());
+            if (gameData == null) {
+                sendError(connection, "Error: That game doesn't exist!");
+                return;
+            }
+
+            // remove their session and open up their user slot
+            connections.remove(connection);
+            String whiteUser = gameData.whiteUsername();
+            String blackUser = gameData.blackUsername();
+
+            if (username.equals(whiteUser) || username.equals(blackUser)) {
+                GameData updatedGame = new GameData(
+                        gameData.gameID(),
+                        username.equals(whiteUser) ? null : whiteUser,
+                        username.equals(blackUser) ? null : blackUser,
+                        gameData.gameName(),
+                        gameData.game()
+                );
+                gameDAO.updateGame(updatedGame);
+            }
+
+            // broadcast to everyone in that game that someone left
+            String notifText = String.format("%s has left the game.", username);
+            ServerMessage notifMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, notifText);
+            connections.broadcast(command.getGameID(), connection, notifMessage);
+
+        } catch (Exception e){
+            try{
+                sendError(connection, "Error: " + e.getMessage());
+            } catch (IOException ignored) {}
+        }
     }
+
 
     private void resign(UserGameCommand command, Connection connection) {
         // Implement resignation logic here
