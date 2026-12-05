@@ -9,6 +9,12 @@ import com.google.gson.Gson;
 import dataaccess.*;
 import service.*;
 
+import io.javalin.websocket.WsCloseContext;
+import io.javalin.websocket.WsConnectContext;
+import io.javalin.websocket.WsMessageContext;
+import io.javalin.config.JavalinConfig;
+import server.websocket.WebSocketHandler;
+
 public class Server {
 
     private final Javalin javalin;
@@ -22,6 +28,9 @@ public class Server {
     private final GameService gameService = new GameService(gameDAO, authDAO);
     private final ClearService clearService = new ClearService(userDAO, gameDAO, authDAO);
 
+
+    private final WebSocketHandler wsHandler = new WebSocketHandler(authDAO, gameDAO);
+
     public Server() {
         javalin = Javalin.create(config -> config.staticFiles.add("web"));
 
@@ -33,6 +42,11 @@ public class Server {
         javalin.get("/game", this::listGames);
         javalin.post("/game", this::createGame);
         javalin.put("/game", this::joinGame);
+
+        javalin.ws("/ws", ws -> {
+            ws.onMessage(wsHandler::handleMessage);
+            ws.onClose(wsHandler::handleClose);
+        });
     }
 
     private void clear(Context context) {

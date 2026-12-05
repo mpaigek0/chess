@@ -33,21 +33,32 @@ public class ConnectionManager {
     /**
      * @return the visitor's name, or null if the connection never entered
      */
+
     // removing a specific game ID (when they leave)
-    public void remove(Integer gameID, Connection connection) {
-        Set<Connection> connections = gameConnections.get(gameID);
-        if (connections != null) {
-            connections.remove(connection);
-            if (connections.isEmpty()) {
-                gameConnections.remove(gameID);
+    public void remove(Connection connection) {
+        if (connection == null) {
+            return;
+        }
+
+        // we have a specific gameID
+        if (connection.getGameID() != null) {
+            Set<Connection> connections = gameConnections.get(connection.getGameID());
+            if (connections != null) {
+                connections.remove(connection);
+                if (connections.isEmpty()) {
+                    gameConnections.remove(connection.getGameID());
+                }
+                return;
             }
         }
-    }
 
-    // removing only w/ a connection like if the socket closes
-    public void remove(Connection connection){
-        if(connection.getGameID() != null){
-            remove(connection.getGameID(), connection);
+        // we don't have the gameID
+        for (Map.Entry<Integer, Set<Connection>> entry : gameConnections.entrySet()) {
+            Set<Connection> connections = entry.getValue();
+            connections.removeIf(c -> c.getSession().equals(connection.getSession()));
+            if (connections.isEmpty()) {
+                gameConnections.remove(entry.getKey());
+            }
         }
     }
 

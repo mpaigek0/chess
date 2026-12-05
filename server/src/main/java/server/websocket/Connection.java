@@ -25,6 +25,10 @@ public class Connection {
         this.gameID = gameID;
     }
 
+    public Session getSession(){
+        return session;
+    }
+
     public Integer getGameID(){
         return gameID;
     }

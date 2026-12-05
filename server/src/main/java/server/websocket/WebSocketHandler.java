@@ -67,7 +67,8 @@ public class WebSocketHandler {
             connection.setVisitorName(username);
             connections.add(command.getGameID(), connection, username);
 
-            ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME);
+            ChessGame game = gameData.game();
+            ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, game);
             connection.send(new Gson().toJson(loadMessage));
 
             String role = determineRole(username, gameData);
@@ -133,7 +134,7 @@ public class WebSocketHandler {
             gameDAO.updateGame(updatedGame);
 
             // broadcast the update
-            ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME);
+            ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, game);
             connections.broadcast(command.getGameID(), null, loadMessage);
 
             // check new board
@@ -196,7 +197,23 @@ public class WebSocketHandler {
 
 
     private void resign(UserGameCommand command, Connection connection) {
-        // Implement resignation logic here
+        try {
+            AuthData authData = authDAO.getAuth(command.getAuthToken());
+            if (authData == null) {
+                sendError(connection, "Error: Unauthorized token");
+                return;
+            }
+            String username = authData.username();
+
+            GameData gameData = gameDAO.getGame(command.getGameID());
+            if (gameData == null) {
+                sendError(connection, "Error: Game doesn't exist");
+                return;
+            }
+
+            ChessGame game = gameData.game();
+
+        }
     }
 
     private void broadcastGameOver(Integer gameID, String message) throws IOException {
