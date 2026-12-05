@@ -7,38 +7,43 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
 import websocket.commands.UserGameCommand;
 import websocket.messages.ServerMessage;
-import dataaccess.MemoryAuthDAO;
-import dataaccess.MemoryGameDAO;
+import dataaccess.AuthDAO;
+import dataaccess.GameDAO;
 import model.AuthData;
 import model.GameData;
 import chess.ChessGame;
-import chess.ChessMove;
-public class WebSocketHandler{
+
+public class WebSocketHandler {
 
     private final ConnectionManager connections = new ConnectionManager();
-    private final MemoryAuthDAO authDAO = new MemoryAuthDAO();
-    private final MemoryGameDAO gameDAO = new MemoryGameDAO();
+    private final AuthDAO authDAO; // Use interfaces if available
+    private final GameDAO gameDAO;
 
-    public void handleMessage(WsMessageContext ctx){
-        try{
+    public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
+        this.authDAO = authDAO;
+        this.gameDAO = gameDAO;
+    }
+
+    public void handleMessage(WsMessageContext ctx) {
+        try {
             UserGameCommand command = new Gson().fromJson(ctx.message(), UserGameCommand.class);
             Connection connection = new Connection(null, ctx.session);
 
-            switch (command.getCommandType()){
+            switch (command.getCommandType()) {
                 case CONNECT -> connect(command, connection);
                 case MAKE_MOVE -> makeMove(command, connection);
                 case LEAVE -> leave(command, connection);
                 case RESIGN -> resign(command, connection);
             }
-        } catch(Exception e){
-            try{
+        } catch (Exception e) {
+            try {
                 ServerMessage errMsg = new ServerMessage(ServerMessage.ServerMessageType.ERROR);
                 ctx.send(new Gson().toJson(errMsg));
-            } catch (Exception ignored){}
+            } catch (Exception ignored) {}
         }
     }
 
-    public void handleClose(WsCloseContext ctx){
+    public void handleClose(WsCloseContext ctx) {
         Connection connection = new Connection(null, ctx.session);
         connections.remove(connection);
     }
@@ -47,12 +52,11 @@ public class WebSocketHandler{
         try {
             AuthData authData = authDAO.getAuth(command.getAuthToken());
             if (authData == null) {
-                sendError(connection, "Error: user cannot join");
+                sendError(connection, "Error: Unauthorized token");
                 return;
             }
 
             String username = authData.username();
-
             GameData gameData = gameDAO.getGame(command.getGameID());
             if (gameData == null) {
                 sendError(connection, "Error: Game doesn't exist");
@@ -67,30 +71,100 @@ public class WebSocketHandler{
 
             String role = determineRole(username, gameData);
             String notifText = String.format("%s joined the game as %s", username, role);
-            ServerMessage notifMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION);
+            ServerMessage notifMessage = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, notifText);
 
             connections.broadcast(command.getGameID(), connection, notifMessage);
-        } catch (Exception e){
+        } catch (Exception e) {
             try {
                 sendError(connection, "Error: " + e.getMessage());
-            } catch (IOException ignored){}
+            } catch (IOException ignored) {}
         }
     }
 
-    private void makeMove(UserGameCommand command, Connection connection){
-        // pass
+    private void makeMove(UserGameCommand command, Connection connection) {
+        try {
+            AuthData authData = authDAO.getAuth(command.getAuthToken());
+            if (authData == null) {
+                sendError(connection, "Error: Unauthorized token");
+                return;
+            }
+            String username = authData.username();
+
+            GameData gameData = gameDAO.getGame(command.getGameID());
+            if (gameData == null) {
+                sendError(connection, "Error: That game doesn't exist!");
+                return;
+            }
+
+            ChessGame game = gameData.game();
+
+            if (game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
+                    game.isInCheckmate(ChessGame.TeamColor.BLACK) ||
+                    game.isInStalemate(ChessGame.TeamColor.WHITE) ||
+                    game.isInStalemate(ChessGame.TeamColor.BLACK)) {
+                sendError(connection, "Error: the game is over!");
+                return;
+            }
+
+            boolean isWhiteP = username.equals(gameData.whiteUsername());
+            boolean isBlackP = username.equals(gameData.blackUsername());
+
+            if (!isWhiteP && !isBlackP) {
+                sendError(connection, "Error: You're an observer and can't make moves!");
+                return;
+            }
+
+            ChessGame.TeamColor playerColor = isWhiteP ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
+            if (game.getTeamTurn() != playerColor) {
+                sendError(connection, "Error: It's not your turn!");
+                return;
+            }
+
+            try {
+                game.makeMove(command.getMove());
+            } catch (chess.InvalidMoveException e) {
+                sendError(connection, "Error: you can't make that move");
+                return;
+            }
+
+            // update the game
+            GameData updatedGame = new GameData(gameData.gameID(), gameData.whiteUsername(), gameData.blackUsername(), gameData.gameName(), game);
+            gameDAO.updateGame(updatedGame);
+
+            // broadcast the update
+            ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME);
+            connections.broadcast(command.getGameID(), null, loadMessage);
+
+            // check new board
+            if (game.isInCheckmate(ChessGame.TeamColor.WHITE)) {
+                broadcastGameOver(command.getGameID(), "Checkmate! Black wins.");
+            } else if (game.isInCheckmate(ChessGame.TeamColor.BLACK)) {
+                broadcastGameOver(command.getGameID(), "Checkmate! White wins.");
+            } else if (game.isInStalemate(ChessGame.TeamColor.WHITE) || game.isInStalemate(ChessGame.TeamColor.BLACK)) {
+                broadcastGameOver(command.getGameID(), "Stalemate! The game is a draw.");
+            }
+        } catch (Exception e) {
+            try {
+                sendError(connection, "Error: " + e.getMessage());
+            } catch (IOException ignored) {}
+        }
     }
 
-    private void leave(UserGameCommand command, Connection connection){
-        // pass
+    private void leave(UserGameCommand command, Connection connection) {
+        // Implement leave logic here
     }
 
-    private void resign(UserGameCommand command, Connection connection){
-        // pass
+    private void resign(UserGameCommand command, Connection connection) {
+        // Implement resignation logic here
+    }
+
+    private void broadcastGameOver(Integer gameID, String message) throws IOException {
+        ServerMessage msg = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
+        connections.broadcast(gameID, null, msg);
     }
 
     private void sendError(Connection connection, String errorMsg) throws IOException {
-        ServerMessage errorMsgObj = new ServerMessage(ServerMessage.ServerMessageType.ERROR);
+        ServerMessage errorMsgObj = new ServerMessage(ServerMessage.ServerMessageType.ERROR, errorMsg);
         connection.send(new Gson().toJson(errorMsgObj));
     }
 
@@ -103,7 +177,4 @@ public class WebSocketHandler{
             return "an Observer";
         }
     }
-
-
-
 }
