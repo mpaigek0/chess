@@ -28,7 +28,11 @@ public class ServerMessage {
     public ServerMessage(ServerMessageType type, String message) {
 
         this.serverMessageType = type;
-        this.message = message;
+        if (type == ServerMessageType.ERROR){
+            this.errorMessage = message;
+        } else {
+            this.message = message;
+        }
     }
 
     public ServerMessage(ServerMessageType type, ChessGame game){
