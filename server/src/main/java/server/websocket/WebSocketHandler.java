@@ -38,7 +38,7 @@ public class WebSocketHandler {
             }
         } catch (Exception e) {
             try {
-                ServerMessage errMsg = new ServerMessage(ServerMessage.ServerMessageType.ERROR);
+                ServerMessage errMsg = new ServerMessage(ServerMessage.ServerMessageType.ERROR, "Error: " + e.getMessage());
                 ctx.send(new Gson().toJson(errMsg));
             } catch (Exception ignored) {}
         }
@@ -98,7 +98,9 @@ public class WebSocketHandler {
                 return;
             }
 
+
             ChessGame game = gameData.game();
+
 
             if (game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
                     game.isInCheckmate(ChessGame.TeamColor.BLACK) ||
@@ -133,9 +135,15 @@ public class WebSocketHandler {
             GameData updatedGame = new GameData(gameData.gameID(), gameData.whiteUsername(), gameData.blackUsername(), gameData.gameName(), game);
             gameDAO.updateGame(updatedGame);
 
-            // broadcast the update
+            // broadcast the update to all (null exclusion)
             ServerMessage loadMessage = new ServerMessage(ServerMessage.ServerMessageType.LOAD_GAME, game);
             connections.broadcast(command.getGameID(), null, loadMessage);
+
+            // broadcast the move to all except for who moved
+            String movedMsg = String.format("%s moved %s", username, command.getMove().toString());
+            ServerMessage moveNotif = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, movedMsg);
+            connections.broadcast(command.getGameID(), connection, moveNotif);
+
 
             // check new board
             if (game.isInCheckmate(ChessGame.TeamColor.WHITE)) {
@@ -213,6 +221,32 @@ public class WebSocketHandler {
 
             ChessGame game = gameData.game();
 
+            if (game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
+                    game.isInCheckmate(ChessGame.TeamColor.BLACK) ||
+                    game.isInStalemate(ChessGame.TeamColor.WHITE) ||
+                    game.isInStalemate(ChessGame.TeamColor.BLACK)) {
+                sendError(connection, "Error: The game is already over!");
+                return;
+            }
+
+            boolean isWhiteP = username.equals(gameData.whiteUsername());
+            boolean isBlackP = username.equals(gameData.blackUsername());
+
+            if (!isWhiteP && !isBlackP) {
+                sendError(connection, "Error: Observers cannot resign!");
+                return;
+            }
+
+            String winner = isWhiteP ? gameData.blackUsername() : gameData.whiteUsername();
+            String resignText = String.format("%s has resigned. %s wins!", username, winner != null ? winner : "Opponent");
+
+            ServerMessage gameOverMsg = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, resignText);
+            connections.broadcast(command.getGameID(), null, gameOverMsg);
+
+        } catch (Exception e) {
+            try {
+                sendError(connection, "Error: " + e.getMessage());
+            } catch (IOException ignored){}
         }
     }
 
