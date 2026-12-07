@@ -227,7 +227,8 @@ public class WebSocketHandler {
 
             ChessGame game = gameData.game();
 
-            if (game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
+            if (finishedGames.contains(command.getGameID()) ||
+                    game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
                     game.isInCheckmate(ChessGame.TeamColor.BLACK) ||
                     game.isInStalemate(ChessGame.TeamColor.WHITE) ||
                     game.isInStalemate(ChessGame.TeamColor.BLACK)) {
