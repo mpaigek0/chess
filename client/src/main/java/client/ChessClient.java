@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Scanner;
 import ui.BoardRender;
+// imports for ChessGame & for websocket?
+
 
 
 import chess.*;
@@ -15,10 +17,14 @@ public class ChessClient{
     private State state = State.SIGNED_OUT;
 
     private final Map<Integer, ServerFacade.GameData> gameMap = new HashMap<>();
+    private WebSocketFacade ws;
+    private ChessGame currentGame;
+    private ChessGame.TeamColor currentPersp = ChessGame.TeamColor.WHITE;
 
     private enum State {
         SIGNED_OUT,
-        SIGNED_IN
+        SIGNED_IN,
+        GAMEPLAY
     }
 
     public ChessClient(int port){
@@ -219,14 +225,19 @@ public class ChessClient{
             }
 
             var gameData = gameMap.get(gameIndex);
-            facade.joinGame(color, gameData.gameID(), authToken);
-            // connecting to draw da board:
-            ChessBoard board = new ChessBoard();
-            board.resetBoard();
-            ChessGame.TeamColor teamColor = color.equals("WHITE") ?
-                    ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
-            BoardRender.drawBoard(board, teamColor);
 
+            facade.joinGame(color, gameData.gameID(), authToken);
+
+            currentPersp = color.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
+
+            //connect to websocket and draw that board:
+            ws = new WebSocketFacade("http://localhost:" + port, this);
+            var connectCommand = new websocket.commands.UserGameCommand(
+                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.game()
+            );
+            ws.sendCommand(connectCommand);
+
+            state = State.GAMEPLAY;
 
             return "Successfully joined game " + gameData.gameName() + " as the " + color + " player!\n";
         } catch (NumberFormatException e){
@@ -249,11 +260,17 @@ public class ChessClient{
 
             var gameData = gameMap.get(gameIndex);
 
-            // draw the board they're looking at:
-            ChessBoard board = new ChessBoard();
-            board.resetBoard();
-            ChessGame.TeamColor teamColor = ChessGame.TeamColor.WHITE;
-            BoardRender.drawBoard(board, teamColor);
+
+            currentPersp = ChessGame.TeamColor.WHITE;
+
+            //connect to websocket and draw that board:
+            ws = new WebSocketFacade("http://localhost:" + port, this);
+            var connectCommand = new websocket.commands.UserGameCommand(
+                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.game()
+            );
+            ws.sendCommand(connectCommand);
+
+            state = State.GAMEPLAY;
 
             return "You're now observing game " + gameData.gameName() + "\n";
         } catch (NumberFormatException e){
