@@ -2,6 +2,8 @@ package server.websocket;
 
 import com.google.gson.Gson;
 import java.io.IOException;
+import java.util.HashSet;
+
 import io.javalin.websocket.WsCloseContext;
 import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
@@ -13,12 +15,15 @@ import dataaccess.GameDAO;
 import model.AuthData;
 import model.GameData;
 import chess.ChessGame;
+import java.util.Set;
+import java.util.HashSet;
 
 public class WebSocketHandler {
 
     private final ConnectionManager connections = new ConnectionManager();
-    private final AuthDAO authDAO; // Use interfaces if available
+    private final AuthDAO authDAO;
     private final GameDAO gameDAO;
+    private final Set<Integer> finishedGames = new HashSet<>(); // keep track of what games are finished
 
     public WebSocketHandler(AuthDAO authDAO, GameDAO gameDAO) {
         this.authDAO = authDAO;
@@ -102,7 +107,8 @@ public class WebSocketHandler {
             ChessGame game = gameData.game();
 
 
-            if (game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
+            if (finishedGames.contains(command.getGameID()) ||
+                    game.isInCheckmate(ChessGame.TeamColor.WHITE) ||
                     game.isInCheckmate(ChessGame.TeamColor.BLACK) ||
                     game.isInStalemate(ChessGame.TeamColor.WHITE) ||
                     game.isInStalemate(ChessGame.TeamColor.BLACK)) {
@@ -237,6 +243,7 @@ public class WebSocketHandler {
                 return;
             }
 
+            finishedGames.add(command.getGameID());
             String winner = isWhiteP ? gameData.blackUsername() : gameData.whiteUsername();
             String resignText = String.format("%s has resigned. %s wins!", username, winner != null ? winner : "Opponent");
 
@@ -251,6 +258,7 @@ public class WebSocketHandler {
     }
 
     private void broadcastGameOver(Integer gameID, String message) throws IOException {
+        finishedGames.add(gameID);
         ServerMessage msg = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, message);
         connections.broadcast(gameID, null, msg);
     }
