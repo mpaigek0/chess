@@ -408,6 +408,16 @@ public class ChessClient implements ServerMessageObserver {
         return new ChessPosition(row, col);
     }
 
+    private ChessPiece.PieceType parsePromotion(String promotion){
+        return switch (promotion.toLowerCase()){
+            case "queen", "q" -> ChessPiece.PieceType.QUEEN;
+            case "rook", "r" -> ChessPiece.PieceType.ROOK;
+            case "bishop", "b" -> ChessPiece.PieceType.BISHOP;
+            case "knight", "n" -> ChessPiece.PieceType.KNIGHT;
+            default -> null;
+        };
+    }
+
 
 
 
