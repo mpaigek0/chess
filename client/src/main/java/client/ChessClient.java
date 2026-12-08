@@ -268,7 +268,7 @@ public class ChessClient implements ServerMessageObserver {
         } catch (NumberFormatException e){
             return "Game number isn't a valid number\n";
         } catch (Exception e){
-            return "Couldn't join game " + grandmaErrors(e) + "\n";
+            return "Couldn't join game";
         }
     }
 
@@ -359,6 +359,56 @@ public class ChessClient implements ServerMessageObserver {
             }
         }
     }
+
+    private String makeMove(String[] params){
+        if (params.length < 2) {
+            return "Move expects two parameters, a source and target location";
+        }
+
+        ChessPosition start = parsePosition(params[0]);
+        ChessPosition end = parsePosition(params[1]);
+        if (start == null || end == null){
+            return "Invalid coordinates.";
+        }
+
+        ChessPiece.PieceType promotion = null;
+        if (params.length >= 3){
+            promotion = parsePromotion(params[3]);
+            if (promotion == null){
+                return "Invalid promotion piece.";
+            }
+        }
+
+        try {
+            ChessMove move = new ChessMove(start, end, promotion);
+            var command = new UserGameCommand(
+                    UserGameCommand.CommandType.MAKE_MOVE, authToken, currentGameID, move
+            );
+            ws.sendCommand(command);
+            return "";
+        } catch (Exception e){
+            return "Error sending move";
+        }
+    }
+
+    private ChessPosition parsePosition(String coord){
+        if (coord == null || coord.length() != 2){
+            return null;
+        }
+
+        char colChar = Character.toLowerCase(coord.charAt(0));
+        char rowChar = coord.charAt(1);
+
+        if (colChar < 'a' || colChar > 'h' || rowChar < '1' || rowChar > '8'){
+            return null;
+        }
+
+        int col = colChar - 'a' + 1;
+        int row = rowChar - '0';
+        return new ChessPosition(row, col);
+    }
+
+
 
 
 
