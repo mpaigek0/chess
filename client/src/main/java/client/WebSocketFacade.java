@@ -17,18 +17,14 @@ public class WebSocketFacade extends Endpoint {
         URI uri = new URI(url.replace("http", "ws") + "/ws");
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
         this.session = container.connectToServer(this, uri);
+        this.session.setMaxIdleTimeout(0);
 
         this.session.addMessageHandler(new MessageHandler.Whole<String>() {
             @Override
             public void onMessage(String message) {
-                System.out.println("\n[DEBUG RAW WS]: " + message);
-                try {
                     ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
                     observer.notify(serverMessage);
-                } catch (Exception e) {
-                    System.out.println("\n[DEBUG PARSE ERROR]: " + e.getMessage());
-                    e.printStackTrace();
-                }
+
             }
         });
     }
@@ -40,4 +36,16 @@ public class WebSocketFacade extends Endpoint {
         String json = new Gson().toJson(command);
         this.session.getBasicRemote().sendText(json);
     }
+
+//    @Override
+//    public void onClose(Session session, CloseReason reason) {
+//        System.err.println("WebSocket closed: "
+//                + reason.getCloseCode() + " " + reason.getReasonPhrase());
+//    }
+//
+//    @Override
+//    public void onError(Session session, Throwable error) {
+//        System.err.println("WebSocket error:");
+//        error.printStackTrace();
+//    }
 }

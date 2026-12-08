@@ -38,7 +38,6 @@ public class ChessClient implements ServerMessageObserver {
     }
 
     public void run(){
-        Scanner scanner = new Scanner(System.in);
         System.out.println("Welcome to 240 chess. Type help to get started");
 
         String result = "";
@@ -325,11 +324,13 @@ public class ChessClient implements ServerMessageObserver {
             ws.sendCommand(command);
             ws.session.close();
         } catch (Exception e){
-            return "Error leaving game.";
+            //e.printStackTrace();
+            return "Error leaving game: " + e.getMessage() + "\n";
+        } finally {
+            currentGame = null;
+            currentGameID = null;
+            state = State.SIGNED_IN;
         }
-        currentGame = null;
-        currentGameID = null;
-        state = State.SIGNED_IN;
         return "Left game.\n";
     }
 
@@ -347,7 +348,8 @@ public class ChessClient implements ServerMessageObserver {
             ws.sendCommand(command);
             return "";
         } catch (Exception e){
-            return "Error resigning";
+            //e.printStackTrace();
+            return "Error resigning: " + e.getMessage() + "\n";
         }
     }
 

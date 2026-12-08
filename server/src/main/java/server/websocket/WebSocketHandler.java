@@ -245,6 +245,8 @@ public class WebSocketHandler {
             }
 
             finishedGames.add(command.getGameID());
+            gameDAO.updateGame(gameData);
+
             String winner = isWhiteP ? gameData.blackUsername() : gameData.whiteUsername();
             String resignText = String.format("%s has resigned. %s wins!", username, winner != null ? winner : "Opponent");
 
@@ -254,7 +256,7 @@ public class WebSocketHandler {
         } catch (Exception e) {
             try {
                 sendError(connection, "Error: " + e.getMessage());
-            } catch (IOException ignored){}
+            } catch (IOException ignored) {}
         }
     }
 

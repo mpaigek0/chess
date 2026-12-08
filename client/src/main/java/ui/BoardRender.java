@@ -45,7 +45,7 @@ public class BoardRender {
 
         for (int col = startCol; col != endCol; col += colStep){
             boolean lightSquare = (row + col) % 2 == 1; // white coords always are even when added
-            String bgColor = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_DARK_GREEN;
+            String bgColor = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK;
             ChessPiece piece = board.getPiece(new ChessPosition(row, col));
             String pieceText = getPieceSymbol(piece);
             System.out.print(bgColor + pieceText);
@@ -117,10 +117,10 @@ public class BoardRender {
                 bg = SET_BG_COLOR_YELLOW;
             }
             else if (highlightSquares.contains(currentPos)){
-                bg = lightSquare ? SET_BG_COLOR_GREEN : SET_BG_COLOR_DARK_GREEN;
+                bg = lightSquare? SET_BG_COLOR_GREEN : SET_BG_COLOR_DARK_GREEN;
             }
             else {
-                bg = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_DARK_GREEN;
+                bg = lightSquare ? SET_BG_COLOR_WHITE : SET_BG_COLOR_BLACK;
             }
 
             ChessPiece piece = board.getPiece(currentPos);

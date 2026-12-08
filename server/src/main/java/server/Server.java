@@ -14,6 +14,7 @@ import io.javalin.websocket.WsConnectContext;
 import io.javalin.websocket.WsMessageContext;
 import io.javalin.config.JavalinConfig;
 import server.websocket.WebSocketHandler;
+import java.time.Duration;
 
 public class Server {
 
@@ -44,6 +45,7 @@ public class Server {
         javalin.put("/game", this::joinGame);
 
         javalin.ws("/ws", ws -> {
+            ws.onConnect(ctx -> ctx.session.setIdleTimeout(Duration.ZERO));
             ws.onMessage(wsHandler::handleMessage);
             ws.onClose(wsHandler::handleClose);
         });
