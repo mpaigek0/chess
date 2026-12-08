@@ -44,6 +44,17 @@ public class ServerMessage {
         return this.serverMessageType;
     }
 
+    public ChessGame getGame(){
+        return game;
+    }
+
+    public String getMessage(){
+        return message;
+    }
+
+    public String getErrorMessage(){
+        return errorMessage;
+    }
 
     @Override
     public boolean equals(Object o) {

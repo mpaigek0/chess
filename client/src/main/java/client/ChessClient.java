@@ -6,14 +6,13 @@ import java.util.Map;
 import java.util.Scanner;
 import ui.BoardRender;
 
-// imports for ChessGame & for websocket?
-
+import websocket.messages.ServerMessage;
 
 
 import chess.*;
 import websocket.commands.UserGameCommand;
 
-public class ChessClient implements ServerMessageObserver{
+public class ChessClient implements ServerMessageObserver {
     private final ServerFacade facade;
     private final int port;
     private String authToken = null;
@@ -88,11 +87,12 @@ public class ChessClient implements ServerMessageObserver{
                         if(currentGame != null) {
                             BoardRender.drawBoard(currentGame.getBoard(), currentPersp);
                         }
+                        yield "";
                     }
                     case "leave" -> leaveGame();
                     case "resign" -> resignGame();
                     case "move" -> makeMove(params);
-                    case "highlight" -> hightlightMoves(params);
+                    case "highlight" -> highlightMoves(params);
                     default -> "That game command isn't recognized, type 'help' to see commands.";
                 };
 
@@ -238,14 +238,14 @@ public class ChessClient implements ServerMessageObserver{
         if (params.length <2){
             return "Expected: join <GameID> <WHITE|BLACK>\n";
         }
-        try{
+        try {
             int gameIndex = Integer.parseInt(params[0]);
             String color = params[1].toUpperCase();
-            if(!color.equals("WHITE") && !color.equals("BLACK")){
+            if (!color.equals("WHITE") && !color.equals("BLACK")) {
                 return "Invalid color! Expecting white or black\n";
             }
 
-            if(!gameMap.containsKey(gameIndex)){
+            if (!gameMap.containsKey(gameIndex)) {
                 return "That game doesn't exist\n";
             }
 
@@ -254,6 +254,7 @@ public class ChessClient implements ServerMessageObserver{
             facade.joinGame(color, gameData.gameID(), authToken);
 
             currentPersp = color.equals("WHITE") ? ChessGame.TeamColor.WHITE : ChessGame.TeamColor.BLACK;
+            currentGameID = gameData.gameID();
 
             //connect to websocket and draw that board:
             ws = new WebSocketFacade("http://localhost:" + port, this);
@@ -263,11 +264,10 @@ public class ChessClient implements ServerMessageObserver{
             ws.sendCommand(connectCommand);
 
             state = State.GAMEPLAY;
-
             return "Successfully joined game " + gameData.gameName() + " as the " + color + " player!\n";
         } catch (NumberFormatException e){
             return "Game number isn't a valid number\n";
-        } catch (client.ResponseException e){
+        } catch (Exception e){
             return "Couldn't join game " + grandmaErrors(e) + "\n";
         }
     }
@@ -292,14 +292,14 @@ public class ChessClient implements ServerMessageObserver{
             //connect to websocket and draw that board:
             ws = new WebSocketFacade("http://localhost:" + port, this);
             var connectCommand = new websocket.commands.UserGameCommand(
-                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.game()
+                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.gameID()
             );
             ws.sendCommand(connectCommand);
 
             state = State.GAMEPLAY;
 
             return "You're now observing game " + gameData.gameName() + "\n";
-        } catch (NumberFormatException e){
+        } catch (Exception e){
             return "Game number isn't a valid number\n";
         }
     }
@@ -335,6 +335,28 @@ public class ChessClient implements ServerMessageObserver{
             return "";
         } catch (Exception e){
             return "Error resigning";
+        }
+    }
+
+    @Override
+    public void notify(ServerMessage message){
+        switch (message.getServerMessageType()){
+            case LOAD_GAME -> {
+                currentGame = message.getGame();
+                System.out.println();
+                ui.BoardRender.drawBoard(currentGame.getBoard(), currentPersp);
+                printPrompt();
+            }
+
+            case NOTIFICATION -> {
+                System.out.println("\n[NOTIFICATION] " + message.getMessage());
+                printPrompt();
+            }
+
+            case ERROR -> {
+                System.out.println("\n[ERROR] " + message.getErrorMessage());
+                printPrompt();
+            }
         }
     }
 
