@@ -1,5 +1,7 @@
 package server.websocket;
 
+import chess.ChessMove;
+import chess.ChessPosition;
 import com.google.gson.Gson;
 import java.io.IOException;
 import java.util.HashSet;
@@ -146,7 +148,13 @@ public class WebSocketHandler {
             connections.broadcast(command.getGameID(), null, loadMessage);
 
             // broadcast the move to all except for who moved
-            String movedMsg = String.format("%s moved %s", username, command.getMove().toString());
+            ChessMove move = command.getMove();
+            String movedMsg = String.format(
+                    "%s moves %s to %s",
+                    username,
+                    formatPosition(move.getStartPosition()),
+                    formatPosition(move.getEndPosition())
+            );
             ServerMessage moveNotif = new ServerMessage(ServerMessage.ServerMessageType.NOTIFICATION, movedMsg);
             connections.broadcast(command.getGameID(), connection, moveNotif);
 
@@ -279,5 +287,10 @@ public class WebSocketHandler {
         } else {
             return "an Observer";
         }
+    }
+
+    private String formatPosition(ChessPosition position){
+        char file = (char) ('a' + position.getColumn() -1);
+        return file + Integer.toString(position.getRow());
     }
 }
