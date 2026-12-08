@@ -373,7 +373,7 @@ public class ChessClient implements ServerMessageObserver {
 
         ChessPiece.PieceType promotion = null;
         if (params.length >= 3){
-            promotion = parsePromotion(params[3]);
+            promotion = parsePromotion(params[2]);
             if (promotion == null){
                 return "Invalid promotion piece.";
             }
@@ -416,6 +416,28 @@ public class ChessClient implements ServerMessageObserver {
             case "knight", "n" -> ChessPiece.PieceType.KNIGHT;
             default -> null;
         };
+    }
+
+    private String highlightMoves(String[] params){
+        if (params.length < 1){
+            return "Expected: highlight <position>";
+        }
+        if(currentGame == null){
+            return "There isn't an active game.";
+        }
+
+        ChessPosition pos = parsePosition(params[0]);
+        if (pos == null){
+            return "That's an invalid coordinate. Use columns a-h and rows 1-8";
+        }
+
+        if (currentGame.getBoard().getPiece(pos) == null){
+            return "There's no piece there.";
+        }
+
+        var validMoves = currentGame.validMoves(pos);
+        BoardRender.drawHighlightedBoard(currentGame.getBoard(), currentPersp, pos, validMoves);
+        return "";
     }
 
 
