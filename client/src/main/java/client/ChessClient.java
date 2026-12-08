@@ -400,7 +400,8 @@ public class ChessClient implements ServerMessageObserver {
             ws.sendCommand(command);
             return "";
         } catch (Exception e){
-            return "Error sending move";
+            //e.printStackTrace();
+            return "Error sending move: " + e.getMessage() + "\n";
         }
     }
 

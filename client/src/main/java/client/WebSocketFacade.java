@@ -13,7 +13,7 @@ public class WebSocketFacade extends Endpoint {
     ServerMessageObserver observer;
 
     public WebSocketFacade(String url, ServerMessageObserver notificationObserver) throws Exception {
-        this.observer = observer;
+        this.observer = notificationObserver;
         URI uri = new URI(url.replace("http", "ws") + "/ws");
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
         this.session = container.connectToServer(this, uri);
@@ -21,8 +21,14 @@ public class WebSocketFacade extends Endpoint {
         this.session.addMessageHandler(new MessageHandler.Whole<String>() {
             @Override
             public void onMessage(String message) {
-                ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
-                observer.notify(serverMessage);
+                System.out.println("\n[DEBUG RAW WS]: " + message);
+                try {
+                    ServerMessage serverMessage = new Gson().fromJson(message, ServerMessage.class);
+                    observer.notify(serverMessage);
+                } catch (Exception e) {
+                    System.out.println("\n[DEBUG PARSE ERROR]: " + e.getMessage());
+                    e.printStackTrace();
+                }
             }
         });
     }
