@@ -11,9 +11,11 @@ import ui.BoardRender;
 
 
 import chess.*;
+import websocket.commands.UserGameCommand;
 
-public class ChessClient{
+public class ChessClient implements ServerMessageObserver{
     private final ServerFacade facade;
+    private final int port;
     private String authToken = null;
     private State state = State.SIGNED_OUT;
     private Integer currentGameID;
@@ -31,7 +33,9 @@ public class ChessClient{
     }
 
     public ChessClient(int port){
+
         facade = new ServerFacade(port);
+        this.port = port;
     }
 
     public void run(){
@@ -254,7 +258,7 @@ public class ChessClient{
             //connect to websocket and draw that board:
             ws = new WebSocketFacade("http://localhost:" + port, this);
             var connectCommand = new websocket.commands.UserGameCommand(
-                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.game()
+                    websocket.commands.UserGameCommand.CommandType.CONNECT, authToken, gameData.gameID()
             );
             ws.sendCommand(connectCommand);
 
@@ -283,6 +287,7 @@ public class ChessClient{
 
 
             currentPersp = ChessGame.TeamColor.WHITE;
+            currentGameID = gameData.gameID();
 
             //connect to websocket and draw that board:
             ws = new WebSocketFacade("http://localhost:" + port, this);
@@ -313,6 +318,24 @@ public class ChessClient{
         currentGameID = null;
         state = State.SIGNED_IN;
         return "Left game.\n";
+    }
+
+    private String resignGame(){
+        System.out.print("Are you sure you want to resign? (y/n): ");
+        String confirmation = scanner.nextLine().trim().toLowerCase();
+        if (!confirmation.equals("y")) {
+            return "Cancelled resignation";
+        }
+
+        try {
+            var command = new websocket.commands.UserGameCommand(
+                    UserGameCommand.CommandType.RESIGN, authToken, currentGameID
+            );
+            ws.sendCommand(command);
+            return "";
+        } catch (Exception e){
+            return "Error resigning";
+        }
     }
 
 
