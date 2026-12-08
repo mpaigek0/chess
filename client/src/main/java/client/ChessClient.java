@@ -58,8 +58,11 @@ public class ChessClient implements ServerMessageObserver {
         if (state == State.SIGNED_OUT){
             System.out.print("\n[LOGGED_OUT] >>> ");
         }
-        else{
+        else if (state == State.SIGNED_IN){
             System.out.print("\n[LOGGED_IN] >>> ");
+        }
+        else {
+            System.out.print("\n[GAMEPLAY] >>> ");
         }
     }
 
@@ -121,7 +124,7 @@ public class ChessClient implements ServerMessageObserver {
                     - help
                     """;
         }
-        else{
+        else if (state == State.SIGNED_IN){
             return """
                     - create <NAME>
                     - list
@@ -131,6 +134,16 @@ public class ChessClient implements ServerMessageObserver {
                     - quit
                     - help
                     """;
+        }
+        else{
+            return """
+                   - redraw
+                   - move <FROM> <TO>
+                   - resign
+                   - leave
+                   - help
+                   - highlight <POSITION>
+                   """;
         }
     }
 
