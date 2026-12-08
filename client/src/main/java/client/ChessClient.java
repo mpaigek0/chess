@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Scanner;
 import ui.BoardRender;
+
 // imports for ChessGame & for websocket?
 
 
@@ -15,6 +16,8 @@ public class ChessClient{
     private final ServerFacade facade;
     private String authToken = null;
     private State state = State.SIGNED_OUT;
+    private Integer currentGameID;
+    private final Scanner scanner = new Scanner(System.in); // check
 
     private final Map<Integer, ServerFacade.GameData> gameMap = new HashMap<>();
     private WebSocketFacade ws;
@@ -74,6 +77,24 @@ public class ChessClient{
                 default -> "Unrecognized command. Type 'help' to see valid commands";
             };
         } else{
+            if (state == State.GAMEPLAY){
+                return switch (cmd) {
+                    case "help" -> showHelp();
+                    case "redraw" -> {
+                        if(currentGame != null) {
+                            BoardRender.drawBoard(currentGame.getBoard(), currentPersp);
+                        }
+                    }
+                    case "leave" -> leaveGame();
+                    case "resign" -> resignGame();
+                    case "move" -> makeMove(params);
+                    case "highlight" -> hightlightMoves(params);
+                    default -> "That game command isn't recognized, type 'help' to see commands.";
+                };
+
+            }
+
+
             return switch (cmd){
                 case "quit" -> "quit";
                 case "logout" -> logout(); // logs out the user via the server api and transitions client back to prelogin UI
@@ -276,6 +297,22 @@ public class ChessClient{
         } catch (NumberFormatException e){
             return "Game number isn't a valid number\n";
         }
+    }
+
+    private String leaveGame(){
+        try{
+            var command = new websocket.commands.UserGameCommand(
+                    websocket.commands.UserGameCommand.CommandType.LEAVE, authToken, currentGameID
+            );
+            ws.sendCommand(command);
+            ws.session.close();
+        } catch (Exception e){
+            return "Error leaving game.";
+        }
+        currentGame = null;
+        currentGameID = null;
+        state = State.SIGNED_IN;
+        return "Left game.\n";
     }
 
 
